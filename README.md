@@ -120,7 +120,7 @@ As operacoes de consulta, insercao e remocao podem ser verificadas diretamente p
 
 ---
 
-## Trabalho II - indice hash de acessos
+# Trabalho 2 - Índices em memória - árvore B+ e tabela hash
 
 
 ```bash
@@ -134,3 +134,16 @@ consultar por id_usuario (ate 10 registros exibidos), consultar qualquer balde
 (de 0 a 32748) e testar a recriacao apos remocao/inclusao em uma copia
 temporaria. A hash so existe em memoria.
 Digite M para mostrar novamente o menu.
+
+## Índice em memória utilizando tabela hash
+
+O índice foi construído sobre a coluna id_usuario do arquivo de acessos, utilizando uma tabela hash de 32.749 posições (baldes) e uma função hash baseada no método da divisão (id_usuario % 32749).
+
+Como estratégia de resolução de colisões, foi utilizado o encadeamento separado por meio de listas simplesmente encadeadas. Quando usuários distintos são direcionados ao mesmo balde, eles são armazenados em uma lista encadeada associada àquele balde. Cada usuário possui uma lista de posições dos seus respectivos registros no arquivo de dados.
+
+Dessa forma, é possível armazenar usuários distintos em um mesmo balde sem perder informações, bem como recuperar todos os acessos de determinado usuário sem realizar uma busca exaustiva no arquivo.
+
+Em operações de inclusão e remoção de registros, o índice hash é recriado integralmente, garantindo a consistência das posições armazenadas, uma vez que essas operações podem deslocar os registros no arquivo de dados.
+
+
+
