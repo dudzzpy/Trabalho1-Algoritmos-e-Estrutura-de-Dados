@@ -122,9 +122,6 @@ As operacoes de consulta, insercao e remocao podem ser verificadas diretamente p
 
 ## Trabalho II - indice hash de acessos
 
-A parte de produtos permanece como entregue no Trabalho I; a arvore B+ deve ser
-integrada pelo outro integrante da dupla. Veja `GUIA_TRABALHO_II_HASH.md` para
-explicacao, metodologia, roteiro de apresentacao e declaracao de uso de IA.
 
 ```bash
 make acessos
@@ -135,6 +132,5 @@ make teste
 As opcoes 1 a 8 permanecem disponiveis. As opcoes 9 a 12 permitem criar a hash,
 consultar por id_usuario (ate 10 registros exibidos), consultar qualquer balde
 (de 0 a 32748) e testar a recriacao apos remocao/inclusao em uma copia
-temporaria. Repita a opcao 10 para cinco usuarios e anote os tempos comparativos. Todos os
-resultados aparecem no terminal, sem gerar arquivos TXT. Digite M para mostrar
-novamente o menu. A hash so existe em memoria.
+temporaria. A hash so existe em memoria.
+Digite M para mostrar novamente o menu.
