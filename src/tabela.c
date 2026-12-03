@@ -11,6 +11,12 @@ static int abrir_arquivos(TabelaProdutos *t)
     t->ovf = fopen(t->caminho_ovf, "rb+");
     if (!t->ovf) t->ovf = fopen(t->caminho_ovf, "wb+");
     if (!t->ovf) { fclose(t->dados); t->dados = NULL; return -1; }
+    if (produto_formato_valido(t->dados, t->caminho_dados) != 0 ||
+        produto_formato_valido(t->ovf, t->caminho_ovf) != 0) {     /* recusa o formato antigo (93 bytes) */
+        fclose(t->dados); fclose(t->ovf);
+        t->dados = t->ovf = NULL;
+        return -1;
+    }
     t->n_dados = produto_num_registros(t->dados);
     t->n_ovf   = produto_num_registros(t->ovf);
     return 0;
@@ -34,7 +40,11 @@ int tabela_abrir(TabelaProdutos *t, const char *dir)
     snprintf(t->caminho_ovf,   sizeof t->caminho_ovf,   "%s/produtos.ovf", dir);
     snprintf(t->caminho_idx,   sizeof t->caminho_idx,   "%s/produtos.idx", dir);
 
+    int dic = produto_dicionario_abrir(dir);               /* produtos.dic: codigo -> categoria */
+    if (dic < 0) { fprintf(stderr, "%s/produtos.dic invalido.\n", dir); return -1; }
     if (abrir_arquivos(t) != 0) return -1;
+    if (dic == 1 && t->n_dados > 0)
+        fprintf(stderr, "Aviso: %s/produtos.dic nao encontrado; categorias nao poderao ser decodificadas.\n", dir);
     if (carregar_ou_reconstruir_indice(t) != 0) { tabela_fechar(t); return -1; }
     return 0;
 }
