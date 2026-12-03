@@ -155,6 +155,7 @@ int main(int argc, char *argv[])
     Colecao col;
     colecao_init(&col);
     char linha[TAM_LINHA];
+    if (produto_dicionario_novo(argv[1]) != 0) { fprintf(stderr, "Diretorio de saida invalido.\n"); return 1; }
 
     for (int i = 3; i < argc && (max_linhas == 0 || lidas < max_linhas); i++) {
         FILE *csv = fopen(argv[i], "r");
@@ -187,8 +188,14 @@ int main(int argc, char *argv[])
     FILE *out = fopen(caminho, "wb");
     if (!out) { perror(caminho); return 1; }
     for (size_t i = 0; i < col.n; i++)
-        if (produto_gravar_seq(out, &col.itens[i]) != 0) { perror("gravar"); return 1; }
+        if (produto_gravar_seq(out, &col.itens[i]) != 0) {
+            fprintf(stderr, "Falha ao gravar o produto %lld (mais de %d categorias distintas ou erro de disco).\n",
+                    (long long)col.itens[i].id, DIC_MAX_ENTRADAS);
+            fclose(out);
+            return 1;
+        }
     if (fclose(out) != 0) { perror("fechar produtos.bin"); return 1; }
+    if (produto_dicionario_salvar() != 0) { fprintf(stderr, "Falha ao gravar produtos.dic.\n"); return 1; }
 
     char caminho_idx[1024];
     snprintf(caminho_idx, sizeof caminho_idx, "%s/produtos.idx", argv[1]);
@@ -201,6 +208,9 @@ int main(int argc, char *argv[])
     printf("%s: %zu produtos distintos x %d bytes = %zu bytes\n",
            caminho, col.n, TAM_REGISTRO, col.n * TAM_REGISTRO);
     printf("Indice gerado: %s\n", caminho_idx);
+    printf("Dicionario de categorias: %d entradas (%s/produtos.dic)\n", produto_dicionario()->n, argv[1]);
+    printf("Compressao da categoria: registro de %d para %d bytes (arquivo %zu -> %zu bytes)\n",
+           TAM_REGISTRO_LEGADO, TAM_REGISTRO, col.n * TAM_REGISTRO_LEGADO, col.n * TAM_REGISTRO);
     free(col.itens);
     free(col.tabela);
     return 0;
