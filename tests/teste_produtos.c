@@ -74,6 +74,7 @@ int main(void)
 
     /* arquivo inicial: ids 10*i+5, com lacunas */
     snprintf(caminho, sizeof caminho, "%s/produtos.bin", dir);
+    produto_dicionario_novo(dir);          /* categorias sao gravadas como codigos (produtos.dic) */
     FILE *f = fopen(caminho, "wb");
     for (int i = 0; i < N_INICIAL; i++) {
         Produto p = novo_produto(10 * i + 5);
@@ -81,6 +82,7 @@ int main(void)
         esperado[p.id] = 1;
     }
     fclose(f);
+    produto_dicionario_salvar();
 
     TabelaProdutos t;
     CHECK(tabela_abrir(&t, dir) == 0, "abrir");
