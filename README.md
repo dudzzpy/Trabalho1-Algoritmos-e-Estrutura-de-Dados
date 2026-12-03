@@ -7,29 +7,31 @@
 make                                            # gera os programas de produtos e acessos
 make teste                                      # testes automatizados
 
-./gerar_produtos data 100000 2019-Nov.csv       # gera produtos.bin e produtos.idx
+./gerar_produtos data 100000 2019-Nov.csv       # gera produtos.bin, produtos.idx e produtos.dic
 ./gerar_acessos data 100000 2019-Nov.csv        # gera acessos.bin e acessos.idx
 
-./produtos data                                 # menu de produtos
+./produtos data                                 # menu de produtos (inclui a árvore B+ em memória)
 ./acessos data                                  # menu de acessos
+
+./converter_produtos data                       # só se o produtos.bin ainda estiver no formato antigo (93 bytes)
 ```
 
 O valor `0` nos geradores indica que não há limite de linhas. Os arquivos CSV foram obtidos do dataset disponibilizado no Kaggle.
 
 Dataset: https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store
 
-## produtos.bin (registro fixo de 93 bytes, terminado em '\n')
+## produtos.bin (registro fixo de 54 bytes, terminado em '\n')
 
 | Campo | Bytes | Observacao |
 |-------|-------|------------|
 | id_produto | 10 | chave unica, zeros a esquerda |
 | marca | 30 | preenchido com espacos |
-| categoria | 40 | preenchido com espacos |
+| categoria | 1 | **código** da categoria (compressão por dicionário, ver `produtos.dic`; 0 = sem categoria) |
 | preco | 11 | `%011.2f` (ex.: 00001299.90) |
 | status | 1 | `A` ativo / `R` removido (remocao logica) |
 | fim | 1 | `\n` |
 
-Posicao do registro n = n * 93. Ordenado por id_produto.
+Posicao do registro n = n * 54. Ordenado por id_produto. (Antes da compressão o registro tinha 93 bytes, com a categoria em texto de 40 bytes.)
 
 ## produtos.idx (indice parcial de 2 niveis)
 
@@ -145,5 +147,44 @@ Dessa forma, é possível armazenar usuários distintos em um mesmo balde sem pe
 
 Em operações de inclusão e remoção de registros, o índice hash é recriado integralmente, garantindo a consistência das posições armazenadas, uma vez que essas operações podem deslocar os registros no arquivo de dados.
 
+## Índice em memória utilizando árvore B+
 
+O índice foi construído sobre `id_produto`, a chave de ordenação de `produtos.bin`, e está integrado ao menu do programa `produtos` (opções 10 a 13), assim como a hash está no menu de acessos. Digite `M` para mostrar o menu.
 
+```bash
+make produtos
+./produtos data
+make teste
+```
+
+| Opção | Função |
+|---|---|
+| 10 | Criar/recriar a árvore B+ (por inserção chave a chave ou por carga ordenada), mostrando o tempo de criação |
+| 11 | Consultar um produto pelo índice parcial (arquivo) e pela B+ (memória), com tempos e leituras |
+| 12 | Mostrar o caminho da busca e a folha da B+ que contém um id |
+| 13 | Testar remoção, inclusão e inclusão com reorganização em uma cópia temporária, validando a B+ |
+
+**Ordem da árvore a partir do tamanho da página.** Cada nó ocupa uma página de 4096 bytes. Nó interno: 8 B de cabeçalho + `n` chaves de 8 B + `n+1` ponteiros de 8 B, logo `8 + 8n + 8(n+1) <= 4096` e **n = 255 chaves por nó (256 filhos)**. Folha: 8 B de cabeçalho + 8 B do ponteiro para a próxima folha + `n` entradas de 16 B (chave + endereço), logo **n = 255 entradas por folha**. O nó ocupa exatamente 4096 bytes (`_Static_assert`). A página pode ser alterada com `-DPAGINA_BYTES=...`.
+
+**Estrutura.** Árvore B+: os endereços dos registros ficam só nas folhas, os nós internos guardam chaves separadoras e as folhas são encadeadas. O endereço é o número do registro em `produtos.bin` (valor >= 0) ou do registro em `produtos.ovf` (valor < 0, `-pos-1`), para que a árvore também aponte para a área de overflow da Parte 1.
+
+**Atualização acompanhando a Parte 1.**
+
+- Inclusão (opção 5): o produto vai para o overflow e a chave entra na árvore (divisão de nós quando a folha enche).
+- Remoção (opção 6): a remoção no arquivo é lógica (`status = R`) e a chave sai da árvore por **remoção preguiçosa** (sem fundir nós; a árvore continua correta).
+- Reorganização (overflow cheio ou opção 7): todas as posições do arquivo mudam, então a árvore é **reconstruída**.
+- Se a árvore ainda não foi criada, as opções 5, 6 e 7 funcionam como na Parte 1.
+
+A construção por inserção deixa as folhas com cerca de 50% de ocupação; a carga ordenada (opção 10, modo 2) as deixa com cerca de 99%.
+
+## Compressão por codificação de dicionário (categoria de produtos)
+
+O campo `categoria` (40 bytes de texto, com poucas categorias distintas) passou a ser um **código de 1 byte**: `0` = sem categoria (muitos produtos não têm) e `1..255` = entrada do dicionário `produtos.dic`, que é um arquivo de texto e cresce quando aparece uma categoria nova (até 255 categorias distintas; acima disso o programa recusa gravar em vez de perder informação). O registro continua de tamanho fixo, só diminuiu: **93 → 54 bytes (−41,94%)**; com 20.675 produtos, 1.922.775 → 1.116.450 bytes, com 121 categorias no dicionário.
+
+A compressão é sem perdas e transparente: ao ler, o código volta a ser o texto, e menus e consultas continuam mostrando a categoria. `posição = n * 54` continua valendo para `fseek` e para o índice parcial.
+
+Um `produtos.bin` no formato antigo é recusado com uma mensagem; para passar ao novo use `./converter_produtos data` (confere campo a campo, guarda o original em `produtos_93bytes.bak` e reconstrói `produtos.idx`).
+
+## Testes da árvore B+ e da compressão
+
+`make teste` inclui, além dos testes anteriores: B+ contra um modelo simples (página de 4 KB e de 64 B, para forçar muitas divisões), compressão da categoria (dicionário, categoria vazia, persistência, dicionário cheio, formato antigo) e integração da B+ com `produtos.bin` e o overflow, incluindo o experimento da opção 13.
